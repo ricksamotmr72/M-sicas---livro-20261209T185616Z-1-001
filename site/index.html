@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Músicas</title>
+<meta name="description" content="Ouça as músicas gravadas pelos alunos.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --verde:#22c55e; --verde2:#16a34a; --cinza:#a3a3a3; --painel:#171717; --borda:#262626; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html,body { height:100%; }
+  body { font-family:Geist, system-ui, -apple-system, "Segoe UI", sans-serif; background:#07070e; color:#fff; -webkit-font-smoothing:antialiased; }
+  button { font:inherit; color:inherit; background:none; border:0; cursor:pointer; }
+  svg { width:1em; height:1em; display:block; }
+
+  /* ---------- Tela inicial ---------- */
+  #fundo { position:fixed; inset:0; z-index:0; background:radial-gradient(ellipse at 50% 120%, #1a1a3a 0%, #07070e 60%); }
+  main { position:relative; z-index:1; min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:1rem; }
+  .logo { width:min(300px,80vw); height:auto; margin-bottom:2rem; }
+  h1.hero { font-size:clamp(2.6rem,7vw,4.5rem); font-weight:700; line-height:1.05; margin-bottom:1rem; animation:desce .8s ease-out both; }
+  p.hero { font-size:clamp(1.1rem,2.2vw,1.5rem); color:#d1d5db; max-width:42rem; margin-bottom:2rem; animation:sobe .8s ease-out both; }
+  .contagem { display:flex; gap:clamp(1rem,4vw,2rem); justify-content:center; }
+  .contagem div { display:flex; flex-direction:column; align-items:center; }
+  .contagem b { font-size:clamp(2.2rem,6vw,3.75rem); font-weight:600; font-variant-numeric:tabular-nums; }
+  .contagem span { font-size:.9rem; text-transform:uppercase; color:#9ca3af; }
+  .abrir { margin-top:2rem; padding:1rem 2rem; background:var(--verde); color:#000; font-weight:700; border-radius:999px; display:flex; align-items:center; gap:.75rem; font-size:1.05rem; box-shadow:0 10px 25px rgba(0,0,0,.4); transition:transform .2s, background .2s; animation:sobe .8s ease-out both; }
+  .abrir:hover { background:var(--verde2); transform:scale(1.05); }
+  .abrir svg { width:24px; height:24px; }
+  @keyframes desce { from{opacity:0; transform:translateY(-20px)} to{opacity:1; transform:none} }
+  @keyframes sobe  { from{opacity:0; transform:translateY(20px)}  to{opacity:1; transform:none} }
+  .escondido { display:none !important; }
+
+  /* ---------- Player (modal) ---------- */
+  #player { position:fixed; inset:0; z-index:50; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,.8); backdrop-filter:blur(4px); animation:aparece .3s; }
+  @keyframes aparece { from{opacity:0} to{opacity:1} }
+  .janela { position:relative; width:100%; height:100dvh; background:var(--painel); overflow:hidden; display:flex; box-shadow:0 25px 50px rgba(0,0,0,.6); }
+  @media (min-width:768px){ #player{padding:1rem} .janela{ height:80vh; max-width:64rem; border-radius:.75rem; border:1px solid var(--borda); } }
+  .fechar { position:absolute; top:1rem; right:1rem; z-index:60; padding:.5rem; background:rgba(0,0,0,.5); border-radius:999px; font-size:24px; }
+  .fechar:hover { background:rgba(0,0,0,.8); }
+
+  .lateral { width:16rem; flex-shrink:0; background:var(--painel); border-right:1px solid var(--borda); display:flex; flex-direction:column; transition:width .3s, transform .3s; z-index:40; }
+  .lateral h2 { padding:1.5rem; font-size:1.25rem; display:flex; gap:.5rem; align-items:center; }
+  .lateral h2 svg { width:24px; height:24px; }
+  .lista { flex:1; overflow-y:auto; padding:0 .5rem 1rem; }
+  .item { padding:.75rem; border-radius:.375rem; margin-bottom:.5rem; display:flex; align-items:center; gap:.75rem; color:var(--cinza); cursor:pointer; transition:background .2s,color .2s; }
+  .item:hover { background:rgba(38,38,38,.5); color:#fff; }
+  .item.ativo { background:#262626; color:var(--verde); }
+  .item.vazio { opacity:.45; cursor:default; }
+  .mini { width:2rem; height:2rem; border-radius:.25rem; display:flex; align-items:center; justify-content:center; font-size:.75rem; font-weight:700; color:#fff; flex-shrink:0; }
+  .item small { display:block; font-size:.75rem; opacity:.7; }
+  .tocando { margin-left:auto; width:.75rem; height:.75rem; background:var(--verde); border-radius:999px; animation:pulsa 1.5s infinite; }
+  @keyframes pulsa { 50%{opacity:.4} }
+  .sombra { display:none; }
+  @media (min-width:768px){ .janela.fechada .lateral { width:0; overflow:hidden; border:0; } }
+  @media (max-width:767px){
+    .lateral { position:absolute; top:0; bottom:0; left:0; }
+    .janela.fechada .lateral { transform:translateX(-100%); }
+    .sombra { display:block; position:absolute; inset:0; background:rgba(0,0,0,.6); z-index:30; }
+    .janela.fechada .sombra { display:none; }
+  }
+
+  .palco { flex:1; display:flex; flex-direction:column; position:relative; background:#000; min-width:0; }
+  .brilho { position:absolute; inset:0; opacity:.2; pointer-events:none; transition:background 1s; }
+  .topo { padding:1rem; z-index:10; }
+  .topo button { padding:.5rem; border-radius:999px; font-size:20px; }
+  .topo button:hover { background:rgba(255,255,255,.1); }
+  .centro { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:2rem; z-index:10; }
+  .capa { width:12rem; height:12rem; border-radius:.5rem; display:flex; align-items:center; justify-content:center; margin-bottom:2rem; box-shadow:0 25px 50px rgba(0,0,0,.5); transform:scale(.95); transition:transform .5s; }
+  .capa.on { transform:scale(1); }
+  .capa span { font-size:3.75rem; font-weight:700; text-shadow:0 4px 8px rgba(0,0,0,.4); }
+  @media (min-width:768px){ .capa{ width:16rem; height:16rem; } }
+  .centro h1 { font-size:clamp(1.5rem,3vw,1.9rem); text-align:center; margin-bottom:.5rem; }
+  .centro p { color:var(--cinza); }
+  .aviso { margin-top:1rem; font-size:.9rem; color:#fbbf24; text-align:center; max-width:28rem; }
+  .drive-frame { width:min(100%,460px); height:110px; border:0; border-radius:.75rem; margin-top:1.25rem; background:#1f1f1f; }
+  .dica { margin-top:.6rem; font-size:.85rem; color:var(--cinza); text-align:center; }
+  .janela.modo-drive .progresso, .janela.modo-drive .play, .janela.modo-drive .volume { display:none; }
+
+  .barra { background:var(--painel); border-top:1px solid var(--borda); padding:1rem 1rem 2rem; z-index:20; }
+  @media (min-width:768px){ .barra{ padding-bottom:1rem; } }
+  .progresso { display:flex; align-items:center; gap:.75rem; font-size:.75rem; color:var(--cinza); margin-bottom:1rem; font-variant-numeric:tabular-nums; }
+  .progresso span { width:2.5rem; }
+  .progresso span:first-child { text-align:right; }
+  input[type=range] { -webkit-appearance:none; appearance:none; height:4px; background:#525252; border-radius:4px; cursor:pointer; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:12px; height:12px; background:#fff; border-radius:999px; transition:transform .15s; }
+  input[type=range]::-webkit-slider-thumb:hover { transform:scale(1.25); }
+  input[type=range]::-moz-range-thumb { width:12px; height:12px; background:#fff; border:0; border-radius:999px; }
+  #tempo { flex:1; }
+  .controles { display:flex; align-items:center; justify-content:space-between; }
+  .info, .volume { display:none; width:33%; align-items:center; gap:1rem; }
+  .info .mini { width:3rem; height:3rem; }
+  .info div:last-child div:first-child { font-size:.875rem; font-weight:500; }
+  .info div:last-child div:last-child { font-size:.75rem; color:var(--cinza); }
+  .volume { justify-content:flex-end; gap:.75rem; color:var(--cinza); }
+  .volume button { font-size:20px; }
+  .volume button:hover { color:#fff; }
+  #vol { width:6rem; }
+  .botoes { display:flex; align-items:center; justify-content:center; gap:1.5rem; width:100%; }
+  .botoes .seta { color:var(--cinza); padding:.5rem; font-size:32px; }
+  .botoes .seta:hover { color:#fff; }
+  .play { width:4rem; height:4rem; background:#fff; color:#000; border-radius:999px; display:flex; align-items:center; justify-content:center; font-size:32px; transition:transform .15s; }
+  .play:hover { transform:scale(1.05); }
+  @media (min-width:768px){
+    .info, .volume { display:flex; }
+    .botoes { width:33%; }
+    .botoes .seta { font-size:24px; }
+    .play { width:3rem; height:3rem; font-size:24px; }
+  }
+</style>
+</head>
+<body>
+<div id="fundo"></div>
+
+<main>
+  <img class="logo" src="logo.png" alt="Logo do Projeto">
+  <h1 class="hero" id="heroTitulo"></h1>
+  <p class="hero" id="heroTexto"></p>
+  <div class="contagem" id="contagem"></div>
+  <button class="abrir escondido" id="abrir">
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 3l14 9-14 9z"/></svg>
+    Abrir Player
+  </button>
+</main>
+
+<div id="player" class="escondido">
+  <div class="janela" id="janela">
+    <button class="fechar" id="fechar" aria-label="Fechar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+    <div class="sombra" id="sombra"></div>
+    <aside class="lateral">
+      <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15V6M18.5 18a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM12 12H3M16 6H3M12 18H3"/></svg>Playlist</h2>
+      <div class="lista" id="lista"></div>
+    </aside>
+    <section class="palco">
+      <div class="brilho" id="brilho"></div>
+      <div class="topo"><button id="menu" aria-label="Playlist">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15V6M18.5 18a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM12 12H3M16 6H3M12 18H3"/></svg>
+      </button></div>
+      <div class="centro">
+        <div class="capa" id="capa"><span id="capaId"></span></div>
+        <h1 id="nome"></h1>
+        <p id="artista"></p>
+        <div id="extra"></div>
+      </div>
+      <div class="barra">
+        <div class="progresso">
+          <span id="atual">0:00</span>
+          <input type="range" id="tempo" min="0" max="0" value="0" step="0.1">
+          <span id="total">0:00</span>
+        </div>
+        <div class="controles">
+          <div class="info"><div class="mini" id="infoCor"></div><div><div id="infoNome"></div><div id="infoArtista"></div></div></div>
+          <div class="botoes">
+            <button class="seta" id="ant" aria-label="Anterior"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 20 9 12l10-8zM5 4h2v16H5z"/></svg></button>
+            <button class="play" id="play" aria-label="Tocar"></button>
+            <button class="seta" id="prox" aria-label="Próxima"><svg viewBox="0 0 24 24" fill="currentColor"><path d="m5 4 10 8-10 8zM17 4h2v16h-2z"/></svg></button>
+          </div>
+          <div class="volume">
+            <button id="mudo" aria-label="Mudo"></button>
+            <input type="range" id="vol" min="0" max="1" step="0.01" value="1">
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<audio id="audio" preload="metadata"></audio>
+
+<script src="musicas.js"></script>
+<script>
+(function () {
+  const C = window.CONFIG;
+  const $ = (id) => document.getElementById(id);
+  document.title = C.tituloAba || document.title;
+
+  // Mesmas cores do site original; repetem se houver mais músicas.
+  const CORES = [
+    ["#ef4444","#f97316"],["#3b82f6","#06b6d4"],["#22c55e","#10b981"],
+    ["#a855f7","#ec4899"],["#eab308","#f59e0b"],["#6366f1","#8b5cf6"],
+    ["#14b8a6","#06b6d4"],["#f43f5e","#ef4444"],["#d946ef","#a855f7"],
+  ];
+  const grad = (i, dir) => { const c = CORES[i % CORES.length]; return `linear-gradient(${dir||"135deg"}, ${c[0]}, ${c[1]})`; };
+
+  // ---------- Links do Google Drive ----------
+  function idDoDrive(link) {
+    const m = link.match(/\/d\/([\w-]{10,})/) || link.match(/[?&]id=([\w-]{10,})/);
+    return m ? m[1] : null;
+  }
+  const musicas = C.musicas.map((m, i) => {
+    const link = (m.link || "").trim();
+    const driveId = /google\.com/.test(link) ? idDoDrive(link) : null;
+    return {
+      ...m, i,
+      artista: m.artista || C.artistaPadrao || "",
+      driveId,
+      src: link,
+    };
+  });
+
+  // ---------- Contagem regressiva ----------
+  const preview = new URLSearchParams(location.search).has("preview");
+  const alvo = C.lancamento ? new Date(C.lancamento) : null;
+  function restante() {
+    if (preview || !alvo) return null;
+    const d = alvo - new Date();
+    if (d <= 0) return null;
+    return { dias: Math.floor(d/864e5), horas: Math.floor(d/36e5%24), minutos: Math.floor(d/6e4%60), segundos: Math.floor(d/1e3%60) };
+  }
+  let liberado = false;
+  function atualizaHero() {
+    const r = restante();
+    if (r) {
+      $("heroTitulo").textContent = C.textos.antes.titulo;
+      $("heroTexto").textContent = C.textos.antes.subtitulo;
+      $("contagem").innerHTML = Object.entries(r).map(([k,v]) => `<div><b>${String(v).padStart(2,"0")}</b><span>${k}</span></div>`).join("");
+    } else if (!liberado) {
+      liberado = true;
+      $("heroTitulo").textContent = C.textos.depois.titulo;
+      $("heroTexto").textContent = C.textos.depois.subtitulo;
+      $("contagem").innerHTML = "";
+      $("abrir").classList.remove("escondido");
+    }
+  }
+  atualizaHero();
+  setInterval(atualizaHero, 1000);
+
+  // ---------- Player ----------
+  const audio = $("audio");
+  const ICON_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" style="margin-left:3px"><path d="M6 3l14 9-14 9z"/></svg>';
+  const ICON_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
+  const ICON_VOL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>';
+  const ICON_MUDO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4zM22 9l-6 6M16 9l6 6"/></svg>';
+  let atual = Math.max(0, musicas.findIndex(m => m.src));
+  let tocando = false;
+  let volume = 1, mudo = false;
+
+  const fmt = (s) => isFinite(s) ? `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,"0")}` : "0:00";
+
+  function desenhaLista() {
+    $("lista").innerHTML = musicas.map(m => `
+      <div class="item ${m.i===atual?"ativo":""} ${m.src?"":"vazio"}" data-i="${m.i}">
+        <div class="mini" style="background:${grad(m.i)}">${m.id}</div>
+        <div><div>${m.titulo}</div><small>${m.src ? m.artista : "Em breve"}</small></div>
+        ${m.i===atual && tocando ? '<div class="tocando"></div>' : ""}
+      </div>`).join("");
+  }
+
+  function mostraFaixa() {
+    const m = musicas[atual];
+    $("capa").style.background = grad(atual);
+    $("capaId").textContent = m.id;
+    $("brilho").style.background = grad(atual, "180deg");
+    $("nome").textContent = $("infoNome").textContent = m.titulo;
+    $("artista").textContent = $("infoArtista").textContent = m.artista;
+    $("infoCor").style.background = grad(atual);
+    $("extra").innerHTML = "";
+    desenhaLista();
+  }
+
+  function carrega(i, tocar) {
+    atual = (i + musicas.length) % musicas.length;
+    const m = musicas[atual];
+    audio.removeAttribute("src");
+    $("tempo").value = 0; $("atual").textContent = "0:00"; $("total").textContent = "0:00";
+    mostraFaixa();
+    $("janela").classList.toggle("modo-drive", !!m.driveId);
+    if (!m.src) { tocando = false; atualizaPlay(); $("extra").innerHTML = '<div class="aviso">Esta música ainda não foi publicada.</div>'; return; }
+    // O Google Drive não deixa outros sites tocarem o arquivo direto: usamos o player do próprio Drive.
+    if (m.driveId) {
+      tocando = false; atualizaPlay();
+      $("extra").innerHTML = `<iframe class="drive-frame" src="https://drive.google.com/file/d/${m.driveId}/preview" allow="autoplay"></iframe>
+        <div class="dica">Aperte ▶ no player acima para ouvir. Use ⏮ ⏭ para trocar de turma.</div>`;
+      return;
+    }
+    audio.src = m.src;
+    if (tocar) toca(); else { tocando = false; atualizaPlay(); }
+  }
+
+  function toca() {
+    tocando = true; atualizaPlay();
+    audio.play().catch(() => { /* erro tratado no evento 'error' */ });
+  }
+  function pausa() { tocando = false; audio.pause(); atualizaPlay(); }
+  function atualizaPlay() {
+    $("play").innerHTML = tocando ? ICON_PAUSE : ICON_PLAY;
+    $("capa").classList.toggle("on", tocando);
+    desenhaLista();
+  }
+  // Pula faixas vazias ao avançar/voltar
+  function passo(dir) {
+    for (let k = 1; k <= musicas.length; k++) {
+      const j = (atual + dir*k + musicas.length) % musicas.length;
+      if (musicas[j].src) return carrega(j, true);
+    }
+  }
+
+  // Se o Drive bloquear o áudio direto, usa o player oficial do Drive como plano B.
+  audio.addEventListener("error", () => {
+    const m = musicas[atual];
+    if (!m.src || !audio.getAttribute("src")) return;
+    tocando = false; atualizaPlay();
+    $("extra").innerHTML = '<div class="aviso">Não foi possível carregar este arquivo. Verifique o link em musicas.js.</div>';
+  });
+  const tempoAtualiza = () => { $("tempo").max = audio.duration || 0; $("tempo").value = audio.currentTime; $("atual").textContent = fmt(audio.currentTime); $("total").textContent = fmt(audio.duration); };
+  audio.addEventListener("timeupdate", tempoAtualiza);
+  audio.addEventListener("loadedmetadata", tempoAtualiza);
+  audio.addEventListener("ended", () => passo(1));
+
+  $("tempo").addEventListener("input", e => { audio.currentTime = Number(e.target.value); });
+  $("play").onclick = () => (tocando ? pausa() : (musicas[atual].src && !musicas[atual].driveId ? toca() : passo(1)));
+  $("prox").onclick = () => passo(1);
+  $("ant").onclick = () => passo(-1);
+  $("lista").onclick = (e) => {
+    const it = e.target.closest(".item"); if (!it) return;
+    carrega(Number(it.dataset.i), true);
+    if (innerWidth < 768) $("janela").classList.add("fechada");
+  };
+  const atualizaVol = () => { audio.volume = mudo ? 0 : volume; $("vol").value = mudo ? 0 : volume; $("mudo").innerHTML = (mudo || volume === 0) ? ICON_MUDO : ICON_VOL; };
+  $("vol").addEventListener("input", e => { volume = Number(e.target.value); mudo = volume === 0; atualizaVol(); });
+  $("mudo").onclick = () => { mudo = !mudo; atualizaVol(); };
+  atualizaVol();
+
+  $("menu").onclick = () => $("janela").classList.toggle("fechada");
+  $("sombra").onclick = () => $("janela").classList.add("fechada");
+  $("abrir").onclick = () => {
+    $("player").classList.remove("escondido");
+    $("janela").classList.toggle("fechada", innerWidth < 768);
+    if (!audio.getAttribute("src")) carrega(atual, false);
+  };
+  $("fechar").onclick = () => { pausa(); $("player").classList.add("escondido"); };
+  document.addEventListener("keydown", e => {
+    if ($("player").classList.contains("escondido")) return;
+    if (e.key === "Escape") $("fechar").click();
+    if (e.key === " " && e.target.tagName !== "INPUT") { e.preventDefault(); $("play").click(); }
+  });
+
+  mostraFaixa(); atualizaPlay();
+})();
+</script>
+
+<!-- Fundo animado de ondas (mesmo efeito do site original). Se não carregar, fica o gradiente. -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/vanta@0.5.24/dist/vanta.waves.min.js"></script>
+<script>
+  try {
+    VANTA.WAVES({ el: "#fundo", mouseControls:false, touchControls:false, gyroControls:false,
+      minHeight:200, minWidth:200, scale:1, scaleMobile:1,
+      color:0x07070e, shininess:25, waveHeight:15, waveSpeed:0.65, zoom:0.85 });
+  } catch (e) {}
+</script>
+</body>
+</html>
